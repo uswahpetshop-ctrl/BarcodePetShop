@@ -24,6 +24,10 @@ class MainActivity : Activity() {
     private val actionUsbPermission =
         "com.cvempat.saudara.barcodepetshop.USB_PERMISSION"
 
+    // VID Argox dan PID printer utama serta cabang
+    private val supportedVendorId = 5732
+    private val supportedProductIds = setOf(2187, 2272)
+
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == actionUsbPermission) {
@@ -389,12 +393,14 @@ class MainActivity : Activity() {
             return
         }
 
+        // Menerima Argox CP-2140 utama dan printer cabang
         if (
-            device.vendorId != 5732 ||
-            device.productId != 2187
+            device.vendorId != supportedVendorId ||
+            device.productId !in supportedProductIds
         ) {
             status.text =
-                "Perangkat yang dipilih bukan printer yang sudah kita identifikasi."
+                "Perangkat bukan Argox CP-2140 yang didukung. " +
+                "VID ${device.vendorId}, PID ${device.productId}."
             return
         }
 
