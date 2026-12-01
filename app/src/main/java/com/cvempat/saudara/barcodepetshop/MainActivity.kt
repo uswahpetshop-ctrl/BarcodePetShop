@@ -211,7 +211,7 @@ class MainActivity : Activity() {
             N
             q832
             A8,8,0,2,1,1,N,"$safeName"
-            B8,35,0,1,4,8,55,B,"$safeCode"
+            B8,35,0,1,3,7,55,B,"$safeCode"
             P1
         """.trimIndent() + "\n"
 
