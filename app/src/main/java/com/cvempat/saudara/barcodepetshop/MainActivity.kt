@@ -158,7 +158,8 @@ private fun inspectUsbInterface(device: UsbDevice): String {
             status.text = "Meminta izin USB. Tekan CETAK BARCODE lagi setelah izin diberikan."
             return
         }
-        status.text = "Perangkat terdeteksi dan izin USB tersedia. Driver/interface printer perlu dipastikan sebelum pengiriman PPLB diaktifkan."
+        val usbInfo = inspectUsbInterface(device)
+status.text = "USB PRINTER INFO\nVID: ${device.vendorId}\nPID: ${device.productId}\n\n$usbInfo"
         Toast.makeText(this, "Koneksi USB terdeteksi. Pengujian cetak fisik masih perlu dilakukan.", Toast.LENGTH_LONG).show()
     }
 
