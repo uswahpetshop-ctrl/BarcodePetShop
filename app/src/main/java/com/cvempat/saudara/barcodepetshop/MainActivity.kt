@@ -196,27 +196,9 @@ class MainActivity : Activity() {
     }
 
     private fun makePplb(code: String, name: String): ByteArray {
-    val safeCode = code.filter {
-        it.isLetterOrDigit() || it in "-_./"
-    }
-
-    val safeName = name
-        .replace("\"", "'")
-        .replace("\n", " ")
-        .replace("\r", " ")
-        .filter { it.code in 32..126 }
-        .take(24)
-
-    val commands = """
-        N
-        q832
-        A8,8,0,2,1,1,N,"$safeName"
-        B8,35,0,1,3,6,55,B,"$safeCode"
-        P1
-    """.trimIndent() + "\n"
-
-    return commands.toByteArray(Charset.forName("US-ASCII"))
-}
+        val safeCode = code.filter {
+            it.isLetterOrDigit() || it in "-_./"
+        }
 
         val safeName = name
             .replace("\"", "'")
@@ -229,7 +211,7 @@ class MainActivity : Activity() {
             N
             q832
             A8,8,0,2,1,1,N,"$safeName"
-            B8,35,0,1,2,4,55,B,"$safeCode"
+            B8,35,0,1,3,6,55,B,"$safeCode"
             P1
         """.trimIndent() + "\n"
 
@@ -241,12 +223,10 @@ class MainActivity : Activity() {
         data: ByteArray
     ): Boolean {
 
-        var connection: UsbDeviceConnection? = null
+        val connection = usbManager.openDevice(device)
+            ?: throw Exception("Tidak dapat membuka koneksi USB.")
 
         try {
-            connection = usbManager.openDevice(device)
-                ?: throw Exception("Tidak dapat membuka koneksi USB.")
-
             var printerInterface: UsbInterface? = null
             var outEndpoint: UsbEndpoint? = null
 
@@ -258,10 +238,8 @@ class MainActivity : Activity() {
                         val endpoint = intf.getEndpoint(j)
 
                         if (
-                            endpoint.direction ==
-                                UsbConstants.USB_DIR_OUT &&
-                            endpoint.type ==
-                                UsbConstants.USB_ENDPOINT_XFER_BULK
+                            endpoint.direction == UsbConstants.USB_DIR_OUT &&
+                            endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK
                         ) {
                             printerInterface = intf
                             outEndpoint = endpoint
@@ -312,7 +290,7 @@ class MainActivity : Activity() {
             return true
 
         } finally {
-            connection?.close()
+            connection.close()
         }
     }
 
