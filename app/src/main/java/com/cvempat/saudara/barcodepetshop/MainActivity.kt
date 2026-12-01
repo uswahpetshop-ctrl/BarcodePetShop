@@ -6,35 +6,52 @@ import android.content.*
 import android.hardware.usb.*
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
 import android.widget.*
+import android.text.InputType
 import java.nio.charset.Charset
 
 class MainActivity : Activity() {
+
     private lateinit var usbManager: UsbManager
     private lateinit var status: TextView
     private lateinit var printerSpinner: Spinner
     private lateinit var codeInput: EditText
     private lateinit var nameInput: EditText
     private lateinit var qtyInput: EditText
+
     private val devices = mutableListOf<UsbDevice>()
-    private val actionUsbPermission = "com.cvempat.saudara.barcodepetshop.USB_PERMISSION"
+    private val actionUsbPermission =
+        "com.cvempat.saudara.barcodepetshop.USB_PERMISSION"
 
     private val permissionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == actionUsbPermission) {
-                val device = intent.getParcelableExtra<UsbDevice>(UsbManager.EXTRA_DEVICE)
-                if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && device != null) {
-                    status.text = "Izin USB diberikan: ${device.deviceName}. Pilih Tes Koneksi untuk melanjutkan."
-                } else status.text = "Izin USB tidak diberikan."
+                val device = intent.getParcelableExtra<UsbDevice>(
+                    UsbManager.EXTRA_DEVICE
+                )
+                val granted = intent.getBooleanExtra(
+                    UsbManager.EXTRA_PERMISSION_GRANTED, false
+                )
+
+                status.text = if (granted && device != null) {
+                    "Izin USB diberikan. Silakan tekan CETAK BARCODE."
+                } else {
+                    "Izin USB tidak diberikan."
+                }
             }
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         usbManager = getSystemService(USB_SERVICE) as UsbManager
-        registerReceiver(permissionReceiver, IntentFilter(actionUsbPermission))
+
+        registerReceiver(
+            permissionReceiver,
+            IntentFilter(actionUsbPermission)
+        )
+
         buildUi()
         scanPrinters()
     }
@@ -45,52 +62,93 @@ class MainActivity : Activity() {
             setPadding(28, 24, 28, 24)
             setBackgroundColor(0xFFF5F7FA.toInt())
         }
+
         val title = TextView(this).apply {
             text = "BARCODE PET SHOP"
-            textSize = 24f; setTextColor(0xFF17324D.toInt()); gravity = Gravity.CENTER
+            textSize = 24f
+            setTextColor(0xFF17324D.toInt())
+            gravity = Gravity.CENTER
         }
         root.addView(title, lp())
+
         root.addView(label("Printer USB"), lp())
+
         printerSpinner = Spinner(this)
         root.addView(printerSpinner, lp())
-        val scan = Button(this).apply { text = "DETEKSI ULANG PRINTER"; setOnClickListener { scanPrinters() } }
+
+        val scan = Button(this).apply {
+            text = "DETEKSI ULANG PRINTER"
+            setOnClickListener { scanPrinters() }
+        }
         root.addView(scan, lp())
+
         status = TextView(this).apply {
-            text = "Memeriksa USB..."; textSize = 14f; setTextColor(0xFF40566D.toInt())
+            text = "Memeriksa USB..."
+            textSize = 14f
+            setTextColor(0xFF40566D.toInt())
         }
         root.addView(status, lp())
+
         root.addView(label("Nomor Barcode"), lp())
         codeInput = edit("Masukkan nomor barcode")
         root.addView(codeInput, lp())
+
         root.addView(label("Nama Barang"), lp())
         nameInput = edit("Masukkan nama barang")
         root.addView(nameInput, lp())
+
         root.addView(label("Jumlah Cetak"), lp())
         qtyInput = edit("Contoh: 10", true)
         root.addView(qtyInput, lp())
+
         val print = Button(this).apply {
-            text = "CETAK BARCODE"
-            textSize = 18f
+            text = "CETAK 1 LABEL PERCOBAAN"
+            textSize = 17f
             setOnClickListener { validateAndPrint() }
         }
-        root.addView(print, LinearLayout.LayoutParams(-1, 58).apply { topMargin = 18 })
+        root.addView(
+            print,
+            LinearLayout.LayoutParams(-1, 58).apply {
+                topMargin = 18
+            }
+        )
+
         val note = TextView(this).apply {
-            text = "Layout target: 108 × 16 mm • 3 kolom • label 33,8 × 16 mm • PPLB"
-            textSize = 12f; setTextColor(0xFF667788.toInt()); gravity = Gravity.CENTER
+            text = "Tes awal: kolom pertama saja\nMedia 108 × 16 mm • PPLB • USB"
+            textSize = 12f
+            setTextColor(0xFF667788.toInt())
+            gravity = Gravity.CENTER
         }
         root.addView(note, lp())
-        val scroll = ScrollView(this); scroll.addView(root)
+
+        val scroll = ScrollView(this)
+        scroll.addView(root)
         setContentView(scroll)
     }
 
-    private fun lp() = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = 8 }
-    private fun label(s: String) = TextView(this).apply {
-        text = s; textSize = 15f; setTextColor(0xFF20364A.toInt())
-    }
-    private fun edit(hintText: String, numeric: Boolean = false) = EditText(this).apply {
-        hint = hintText; textSize = 16f
-        if (numeric) inputType = android.text.InputType.TYPE_CLASS_NUMBER
-        else inputType = android.text.InputType.TYPE_CLASS_TEXT
+    private fun lp() =
+        LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = 8
+        }
+
+    private fun label(value: String) =
+        TextView(this).apply {
+            text = value
+            textSize = 15f
+            setTextColor(0xFF20364A.toInt())
+        }
+
+    private fun edit(
+        hintText: String,
+        numeric: Boolean = false
+    ) = EditText(this).apply {
+        hint = hintText
+        textSize = 16f
+        inputType = if (numeric) {
+            InputType.TYPE_CLASS_NUMBER
+        } else {
+            InputType.TYPE_CLASS_TEXT
+        }
         setSingleLine(true)
         setPadding(16, 12, 16, 12)
         setBackgroundColor(0xFFFFFFFF.toInt())
@@ -99,72 +157,217 @@ class MainActivity : Activity() {
     private fun scanPrinters() {
         devices.clear()
         devices.addAll(usbManager.deviceList.values)
-        val names = if (devices.isEmpty()) listOf("Tidak ada perangkat USB terdeteksi")
-                    else devices.map { "${it.productName ?: "USB device"}  (VID ${it.vendorId}, PID ${it.productId})" }
-        printerSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, names)
-        status.text = if (devices.isEmpty()) "Belum ada perangkat USB. Periksa kabel, port, dan daya printer."
-                      else "${devices.size} perangkat USB terdeteksi. Pilih perangkat printer."
-        if (devices.isNotEmpty()) requestUsbPermission(devices[0])
-    }
-private fun inspectUsbInterface(device: UsbDevice): String {
-    val result = StringBuilder()
 
-    for (i in 0 until device.interfaceCount) {
-        val usbInterface = device.getInterface(i)
+        val names = if (devices.isEmpty()) {
+            listOf("Tidak ada perangkat USB terdeteksi")
+        } else {
+            devices.map {
+                "${it.productName ?: "USB device"} " +
+                    "(VID ${it.vendorId}, PID ${it.productId})"
+            }
+        }
 
-        result.append("Interface $i")
-            .append(" | Class: ${usbInterface.interfaceClass}")
-            .append(" | Subclass: ${usbInterface.interfaceSubclass}")
-            .append(" | Protocol: ${usbInterface.interfaceProtocol}")
-            .append(" | Endpoints: ${usbInterface.endpointCount}")
-            .append("\n")
+        printerSpinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            names
+        )
 
-        for (j in 0 until usbInterface.endpointCount) {
-            val endpoint = usbInterface.getEndpoint(j)
-            result.append("  Endpoint $j")
-                .append(" | Address: ${endpoint.address}")
-                .append(" | Direction: ${endpoint.direction}")
-                .append(" | Type: ${endpoint.type}")
-                .append("\n")
+        status.text = if (devices.isEmpty()) {
+            "Printer USB belum terdeteksi. Periksa kabel dan daya."
+        } else {
+            "${devices.size} perangkat USB terdeteksi."
+        }
+
+        if (devices.isNotEmpty()) {
+            requestUsbPermission(devices[0])
         }
     }
 
-    return result.toString()
-}
     private fun requestUsbPermission(device: UsbDevice) {
         val intent = PendingIntent.getBroadcast(
-            this, 0, Intent(actionUsbPermission),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            this,
+            0,
+            Intent(actionUsbPermission).setPackage(packageName),
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                PendingIntent.FLAG_MUTABLE
         )
         usbManager.requestPermission(device, intent)
+    }
+
+    private fun makePplb(code: String, name: String): ByteArray {
+        val safeCode = code.filter {
+            it.isLetterOrDigit() || it in "-_./"
+        }
+
+        val safeName = name
+            .replace("\"", "'")
+            .replace("\n", " ")
+            .replace("\r", " ")
+            .filter { it.code in 32..126 }
+            .take(24)
+
+        val commands = """
+            N
+            q832
+            A8,8,0,2,1,1,N,"$safeName"
+            B8,35,0,1,2,4,55,B,"$safeCode"
+            P1
+        """.trimIndent() + "\n"
+
+        return commands.toByteArray(Charset.forName("US-ASCII"))
+    }
+
+    private fun sendToPrinter(
+        device: UsbDevice,
+        data: ByteArray
+    ): Boolean {
+
+        var connection: UsbDeviceConnection? = null
+
+        try {
+            connection = usbManager.openDevice(device)
+                ?: throw Exception("Tidak dapat membuka koneksi USB.")
+
+            var printerInterface: UsbInterface? = null
+            var outEndpoint: UsbEndpoint? = null
+
+            for (i in 0 until device.interfaceCount) {
+                val intf = device.getInterface(i)
+
+                if (intf.interfaceClass == UsbConstants.USB_CLASS_PRINTER) {
+                    for (j in 0 until intf.endpointCount) {
+                        val endpoint = intf.getEndpoint(j)
+
+                        if (
+                            endpoint.direction ==
+                                UsbConstants.USB_DIR_OUT &&
+                            endpoint.type ==
+                                UsbConstants.USB_ENDPOINT_XFER_BULK
+                        ) {
+                            printerInterface = intf
+                            outEndpoint = endpoint
+                            break
+                        }
+                    }
+                }
+
+                if (outEndpoint != null) break
+            }
+
+            val intf = printerInterface
+                ?: throw Exception("Interface printer tidak ditemukan.")
+
+            val endpoint = outEndpoint
+                ?: throw Exception("USB OUT endpoint tidak ditemukan.")
+
+            if (!connection.claimInterface(intf, true)) {
+                throw Exception("Gagal mengakses interface printer.")
+            }
+
+            try {
+                var offset = 0
+
+                while (offset < data.size) {
+                    val length = minOf(16384, data.size - offset)
+
+                    val sent = connection.bulkTransfer(
+                        endpoint,
+                        data,
+                        offset,
+                        length,
+                        5000
+                    )
+
+                    if (sent <= 0) {
+                        throw Exception(
+                            "Pengiriman data USB gagal pada posisi $offset."
+                        )
+                    }
+
+                    offset += sent
+                }
+            } finally {
+                connection.releaseInterface(intf)
+            }
+
+            return true
+
+        } finally {
+            connection?.close()
+        }
     }
 
     private fun validateAndPrint() {
         val code = codeInput.text.toString().trim()
         val name = nameInput.text.toString().trim()
         val qty = qtyInput.text.toString().toIntOrNull()
-        if (code.isEmpty() || name.isEmpty() || qty == null || qty < 1) {
-            status.text = "Lengkapi nomor barcode, nama barang, dan jumlah cetak."
+
+        if (
+            code.isEmpty() ||
+            name.isEmpty() ||
+            qty == null ||
+            qty < 1
+        ) {
+            status.text =
+                "Lengkapi nomor barcode, nama barang, dan jumlah."
             return
         }
+
         if (devices.isEmpty()) {
             status.text = "Printer USB belum terdeteksi."
             return
         }
-        val device = devices.getOrNull(printerSpinner.selectedItemPosition)
-        if (device == null) { status.text = "Pilih perangkat USB."; return }
-        if (!usbManager.hasPermission(device)) {
-            requestUsbPermission(device)
-            status.text = "Meminta izin USB. Tekan CETAK BARCODE lagi setelah izin diberikan."
+
+        val device = devices.getOrNull(
+            printerSpinner.selectedItemPosition
+        )
+
+        if (device == null) {
+            status.text = "Pilih perangkat printer."
             return
         }
-        val usbInfo = inspectUsbInterface(device)
-status.text = "USB PRINTER INFO\nVID: ${device.vendorId}\nPID: ${device.productId}\n\n$usbInfo"
-        Toast.makeText(this, "Koneksi USB terdeteksi. Pengujian cetak fisik masih perlu dilakukan.", Toast.LENGTH_LONG).show()
+
+        if (!usbManager.hasPermission(device)) {
+            requestUsbPermission(device)
+            status.text =
+                "Meminta izin USB. Tekan cetak lagi setelah izin diberikan."
+            return
+        }
+
+        if (device.vendorId != 5732 || device.productId != 2187) {
+            status.text =
+                "Perangkat yang dipilih bukan printer yang sudah kita identifikasi."
+            return
+        }
+
+        try {
+            status.text = "Mengirim satu label percobaan ke printer..."
+
+            val data = makePplb(code, name)
+            sendToPrinter(device, data)
+
+            status.text =
+                "Data satu label berhasil dikirim melalui USB. " +
+                "Periksa hasil cetak printer."
+
+            Toast.makeText(
+                this,
+                "Data cetak sudah dikirim.",
+                Toast.LENGTH_LONG
+            ).show()
+
+        } catch (e: Exception) {
+            status.text =
+                "GAGAL MENCETAK: ${e.message ?: "Kesalahan USB"}"
+        }
     }
 
     override fun onDestroy() {
-        try { unregisterReceiver(permissionReceiver) } catch (_: Exception) {}
+        try {
+            unregisterReceiver(permissionReceiver)
+        } catch (_: Exception) {
+        }
         super.onDestroy()
     }
 }
