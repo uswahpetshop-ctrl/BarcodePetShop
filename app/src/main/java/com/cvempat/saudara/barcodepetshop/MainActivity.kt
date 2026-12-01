@@ -196,9 +196,27 @@ class MainActivity : Activity() {
     }
 
     private fun makePplb(code: String, name: String): ByteArray {
-        val safeCode = code.filter {
-            it.isLetterOrDigit() || it in "-_./"
-        }
+    val safeCode = code.filter {
+        it.isLetterOrDigit() || it in "-_./"
+    }
+
+    val safeName = name
+        .replace("\"", "'")
+        .replace("\n", " ")
+        .replace("\r", " ")
+        .filter { it.code in 32..126 }
+        .take(24)
+
+    val commands = """
+        N
+        q832
+        A8,8,0,2,1,1,N,"$safeName"
+        B8,35,0,1,3,6,55,B,"$safeCode"
+        P1
+    """.trimIndent() + "\n"
+
+    return commands.toByteArray(Charset.forName("US-ASCII"))
+}
 
         val safeName = name
             .replace("\"", "'")
