@@ -28,16 +28,14 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Install Android SDK tools
+        uses: android-actions/setup-android@v3
+
       - name: Accept Android SDK licenses
-        shell: bash
-        run: |
-          set +o pipefail
-          yes | sdkmanager --licenses
-          set -o pipefail
+        run: yes | sdkmanager --licenses || true
 
       - name: Install Android SDK packages
-        run: |
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
