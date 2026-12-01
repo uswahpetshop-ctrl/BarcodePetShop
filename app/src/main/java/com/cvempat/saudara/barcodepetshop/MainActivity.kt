@@ -106,7 +106,31 @@ class MainActivity : Activity() {
                       else "${devices.size} perangkat USB terdeteksi. Pilih perangkat printer."
         if (devices.isNotEmpty()) requestUsbPermission(devices[0])
     }
+private fun inspectUsbInterface(device: UsbDevice): String {
+    val result = StringBuilder()
 
+    for (i in 0 until device.interfaceCount) {
+        val usbInterface = device.getInterface(i)
+
+        result.append("Interface $i")
+            .append(" | Class: ${usbInterface.interfaceClass}")
+            .append(" | Subclass: ${usbInterface.interfaceSubclass}")
+            .append(" | Protocol: ${usbInterface.interfaceProtocol}")
+            .append(" | Endpoints: ${usbInterface.endpointCount}")
+            .append("\n")
+
+        for (j in 0 until usbInterface.endpointCount) {
+            val endpoint = usbInterface.getEndpoint(j)
+            result.append("  Endpoint $j")
+                .append(" | Address: ${endpoint.address}")
+                .append(" | Direction: ${endpoint.direction}")
+                .append(" | Type: ${endpoint.type}")
+                .append("\n")
+        }
+    }
+
+    return result.toString()
+}
     private fun requestUsbPermission(device: UsbDevice) {
         val intent = PendingIntent.getBroadcast(
             this, 0, Intent(actionUsbPermission),
