@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private lateinit var qtyInput: EditText
 
     private val devices = mutableListOf<UsbDevice>()
+
     private val actionUsbPermission =
         "com.cvempat.saudara.barcodepetshop.USB_PERMISSION"
 
@@ -29,8 +30,10 @@ class MainActivity : Activity() {
                 val device = intent.getParcelableExtra<UsbDevice>(
                     UsbManager.EXTRA_DEVICE
                 )
+
                 val granted = intent.getBooleanExtra(
-                    UsbManager.EXTRA_PERMISSION_GRANTED, false
+                    UsbManager.EXTRA_PERMISSION_GRANTED,
+                    false
                 )
 
                 status.text = if (granted && device != null) {
@@ -69,8 +72,8 @@ class MainActivity : Activity() {
             setTextColor(0xFF17324D.toInt())
             gravity = Gravity.CENTER
         }
-        root.addView(title, lp())
 
+        root.addView(title, lp())
         root.addView(label("Printer USB"), lp())
 
         printerSpinner = Spinner(this)
@@ -80,6 +83,7 @@ class MainActivity : Activity() {
             text = "DETEKSI ULANG PRINTER"
             setOnClickListener { scanPrinters() }
         }
+
         root.addView(scan, lp())
 
         status = TextView(this).apply {
@@ -87,25 +91,30 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(0xFF40566D.toInt())
         }
+
         root.addView(status, lp())
 
         root.addView(label("Nomor Barcode"), lp())
+
         codeInput = edit("Masukkan nomor barcode")
         root.addView(codeInput, lp())
 
         root.addView(label("Nama Barang"), lp())
+
         nameInput = edit("Masukkan nama barang")
         root.addView(nameInput, lp())
 
         root.addView(label("Jumlah Cetak"), lp())
+
         qtyInput = edit("Contoh: 10", true)
         root.addView(qtyInput, lp())
 
         val print = Button(this).apply {
-            text = "CETAK 1 LABEL PERCOBAAN"
+            text = "CETAK BARCODE"
             textSize = 17f
             setOnClickListener { validateAndPrint() }
         }
+
         root.addView(
             print,
             LinearLayout.LayoutParams(-1, 58).apply {
@@ -114,11 +123,12 @@ class MainActivity : Activity() {
         )
 
         val note = TextView(this).apply {
-            text = "Tes awal: kolom pertama saja\nMedia 108 × 16 mm • PPLB • USB"
+            text = "3 label per baris • Ukuran 33,3 × 16 mm\nPPLB • USB"
             textSize = 12f
             setTextColor(0xFF667788.toInt())
             gravity = Gravity.CENTER
         }
+
         root.addView(note, lp())
 
         val scroll = ScrollView(this)
@@ -144,11 +154,13 @@ class MainActivity : Activity() {
     ) = EditText(this).apply {
         hint = hintText
         textSize = 16f
+
         inputType = if (numeric) {
             InputType.TYPE_CLASS_NUMBER
         } else {
             InputType.TYPE_CLASS_TEXT
         }
+
         setSingleLine(true)
         setPadding(16, 12, 16, 12)
         setBackgroundColor(0xFFFFFFFF.toInt())
@@ -192,10 +204,16 @@ class MainActivity : Activity() {
             PendingIntent.FLAG_UPDATE_CURRENT or
                 PendingIntent.FLAG_MUTABLE
         )
+
         usbManager.requestPermission(device, intent)
     }
 
-    private fun makePplb(code: String, name: String): ByteArray {
+    private fun makePplb(
+        code: String,
+        name: String,
+        qty: Int
+    ): ByteArray {
+
         val safeCode = code.filter {
             it.isLetterOrDigit() || it in "-_./"
         }
@@ -207,15 +225,39 @@ class MainActivity : Activity() {
             .filter { it.code in 32..126 }
             .take(24)
 
-        val commands = """
-            N
-            q832
-            A8,8,0,2,1,1,N,"$safeName"
-            B8,35,0,1,3,7,55,B,"$safeCode"
-            P1
-        """.trimIndent() + "\n"
+        val columns = listOf(0, 282, 564)
+        val commands = StringBuilder()
 
-        return commands.toByteArray(Charset.forName("US-ASCII"))
+        var remaining = qty
+
+        while (remaining > 0) {
+
+            commands.append("N\n")
+            commands.append("q832\n")
+
+            val labelsThisRow = minOf(remaining, 3)
+
+            for (i in 0 until labelsThisRow) {
+
+                val x = columns[i] + 8
+
+                commands.append(
+                    "A$x,8,0,2,1,1,N,\"$safeName\"\n"
+                )
+
+                commands.append(
+                    "B$x,35,0,1,3,7,55,B,\"$safeCode\"\n"
+                )
+            }
+
+            commands.append("P1\n")
+
+            remaining -= labelsThisRow
+        }
+
+        return commands.toString().toByteArray(
+            Charset.forName("US-ASCII")
+        )
     }
 
     private fun sendToPrinter(
@@ -231,15 +273,22 @@ class MainActivity : Activity() {
             var outEndpoint: UsbEndpoint? = null
 
             for (i in 0 until device.interfaceCount) {
+
                 val intf = device.getInterface(i)
 
-                if (intf.interfaceClass == UsbConstants.USB_CLASS_PRINTER) {
+                if (
+                    intf.interfaceClass ==
+                    UsbConstants.USB_CLASS_PRINTER
+                ) {
                     for (j in 0 until intf.endpointCount) {
+
                         val endpoint = intf.getEndpoint(j)
 
                         if (
-                            endpoint.direction == UsbConstants.USB_DIR_OUT &&
-                            endpoint.type == UsbConstants.USB_ENDPOINT_XFER_BULK
+                            endpoint.direction ==
+                            UsbConstants.USB_DIR_OUT &&
+                            endpoint.type ==
+                            UsbConstants.USB_ENDPOINT_XFER_BULK
                         ) {
                             printerInterface = intf
                             outEndpoint = endpoint
@@ -265,7 +314,11 @@ class MainActivity : Activity() {
                 var offset = 0
 
                 while (offset < data.size) {
-                    val length = minOf(16384, data.size - offset)
+
+                    val length = minOf(
+                        16384,
+                        data.size - offset
+                    )
 
                     val sent = connection.bulkTransfer(
                         endpoint,
@@ -283,6 +336,7 @@ class MainActivity : Activity() {
 
                     offset += sent
                 }
+
             } finally {
                 connection.releaseInterface(intf)
             }
@@ -295,6 +349,7 @@ class MainActivity : Activity() {
     }
 
     private fun validateAndPrint() {
+
         val code = codeInput.text.toString().trim()
         val name = nameInput.text.toString().trim()
         val qty = qtyInput.text.toString().toIntOrNull()
@@ -303,10 +358,11 @@ class MainActivity : Activity() {
             code.isEmpty() ||
             name.isEmpty() ||
             qty == null ||
-            qty < 1
+            qty < 1 ||
+            qty > 500
         ) {
             status.text =
-                "Lengkapi nomor barcode, nama barang, dan jumlah."
+                "Lengkapi data. Jumlah cetak harus 1 sampai 500."
             return
         }
 
@@ -326,34 +382,40 @@ class MainActivity : Activity() {
 
         if (!usbManager.hasPermission(device)) {
             requestUsbPermission(device)
+
             status.text =
                 "Meminta izin USB. Tekan cetak lagi setelah izin diberikan."
+
             return
         }
 
-        if (device.vendorId != 5732 || device.productId != 2187) {
+        if (
+            device.vendorId != 5732 ||
+            device.productId != 2187
+        ) {
             status.text =
                 "Perangkat yang dipilih bukan printer yang sudah kita identifikasi."
             return
         }
 
         try {
-            status.text = "Mengirim satu label percobaan ke printer..."
+            status.text = "Mengirim $qty label ke printer..."
 
-            val data = makePplb(code, name)
+            val data = makePplb(code, name, qty)
+
             sendToPrinter(device, data)
 
             status.text =
-                "Data satu label berhasil dikirim melalui USB. " +
-                "Periksa hasil cetak printer."
+                "$qty label berhasil dikirim. Periksa hasil cetak."
 
             Toast.makeText(
                 this,
-                "Data cetak sudah dikirim.",
+                "$qty label dikirim ke printer.",
                 Toast.LENGTH_LONG
             ).show()
 
         } catch (e: Exception) {
+
             status.text =
                 "GAGAL MENCETAK: ${e.message ?: "Kesalahan USB"}"
         }
@@ -364,6 +426,7 @@ class MainActivity : Activity() {
             unregisterReceiver(permissionReceiver)
         } catch (_: Exception) {
         }
+
         super.onDestroy()
     }
 }
