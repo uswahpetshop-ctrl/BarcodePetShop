@@ -111,7 +111,19 @@ class MainActivity : Activity() {
         root.addView(label("Cari produk tersimpan"), lp())
         root.addView(searchProductsInput, lp())
         productRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(productRows, lp())
+        val productListScroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = true
+            addView(productRows)
+        }
+        // Area daftar dibatasi sekitar lima baris; daftar lainnya tetap bisa digulir.
+        root.addView(
+            productListScroll,
+            LinearLayout.LayoutParams(
+                -1,
+                (260 * resources.displayMetrics.density).toInt()
+            ).apply { bottomMargin = 8 }
+        )
         searchProductsInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshProductRows() }
