@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
 import android.text.InputType
+import android.text.TextWatcher
+import android.text.Editable
 import java.nio.charset.Charset
 
 class MainActivity : Activity() {
@@ -22,6 +24,9 @@ class MainActivity : Activity() {
     private lateinit var qtyInput: EditText
     private lateinit var productDb: ProductDatabase
     private lateinit var productCountView: TextView
+    private lateinit var searchProductsInput: EditText
+    private lateinit var productRows: LinearLayout
+    private val selectedQuantities = linkedMapOf<String, String>()
     private val importRequestCode = 2401
 
     private val devices = mutableListOf<UsbDevice>()
@@ -118,6 +123,24 @@ class MainActivity : Activity() {
         productCountView = label("Produk tersimpan: ${productDb.countProducts()}")
         root.addView(productCountView, lp())
 
+        searchProductsInput = edit("Cari nama barang atau kode barcode")
+        root.addView(label("Cari produk tersimpan"), lp())
+        root.addView(searchProductsInput, lp())
+        productRows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(productRows, lp())
+        searchProductsInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { refreshProductRows() }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        val printSelected = Button(this).apply {
+            text = "CETAK PRODUK TERPILIH"
+            textSize = 17f
+            setOnClickListener { printSelectedProducts() }
+        }
+        root.addView(printSelected, LinearLayout.LayoutParams(-1, 58).apply { topMargin = 8 })
+
+        root.addView(label("Cetak manual"), lp())
         root.addView(label("Nomor Barcode"), lp())
 
         codeInput = edit("Masukkan nomor barcode")
@@ -176,6 +199,117 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 status.text = "Impor gagal: ${e.message ?: "Format Excel tidak sesuai"}"
             }
+        }
+    }
+
+
+    private fun refreshProductRows() {
+        if (!::productRows.isInitialized) return
+        val matches = productDb.search(searchProductsInput.text.toString(), 200)
+        productRows.removeAllViews()
+        matches.forEach { product ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(8, 4, 8, 4)
+                setBackgroundColor(0xFFFFFFFF.toInt())
+            }
+            val check = CheckBox(this).apply {
+                text = "${product.name}\\n${product.code}"
+                textSize = 13f
+                isChecked = selectedQuantities.containsKey(product.code)
+            }
+            val qty = EditText(this).apply {
+                hint = "Qty"
+                inputType = InputType.TYPE_CLASS_NUMBER
+                setSingleLine(true)
+                setEms(3)
+                textSize = 14f
+                setText(selectedQuantities[product.code] ?: "1")
+                isEnabled = check.isChecked
+            }
+            check.setOnCheckedChangeListener { _, checked ->
+                qty.isEnabled = checked
+                if (checked) {
+                    selectedQuantities[product.code] = qty.text.toString().ifBlank { "1" }
+                } else {
+                    selectedQuantities.remove(product.code)
+                }
+            }
+            qty.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    if (check.isChecked) selectedQuantities[product.code] = s?.toString().orEmpty()
+                }
+                override fun afterTextChanged(s: Editable?) {}
+            })
+            row.addView(check, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(qty, LinearLayout.LayoutParams(-2, -2))
+            productRows.addView(row, lp())
+        }
+        productCountView.text = "Produk tersimpan: ${productDb.countProducts()} • Hasil pencarian: ${matches.size}"
+    }
+
+    private fun makePplbBatch(items: List<Pair<Product, Int>>): ByteArray {
+        val columns = listOf(0, 282, 564)
+        val commands = StringBuilder()
+        val labels = items.flatMap { (product, quantity) -> List(quantity) { product } }
+        labels.chunked(3).forEach { row ->
+            commands.append("N\\n")
+            commands.append("q832\\n")
+            row.forEachIndexed { index, product ->
+                val x = columns[index] + 8
+                val safeName = product.name
+                    .replace("\\\"", "'")
+                    .replace("\\n", " ")
+                    .replace("\\r", " ")
+                    .filter { it.code in 32..126 }
+                    .take(24)
+                val safeCode = product.code.filter { it.isLetterOrDigit() || it in "-_./" }
+                commands.append("A$x,8,0,2,1,1,N,\\\"$safeName\\\"\\n")
+                commands.append("B$x,35,0,1,3,7,55,B,\\\"$safeCode\\\"\\n")
+            }
+            commands.append("P1\\n")
+        }
+        return commands.toString().toByteArray(Charset.forName("US-ASCII"))
+    }
+
+    private fun printSelectedProducts() {
+        if (selectedQuantities.isEmpty()) {
+            status.text = "Centang minimal satu produk terlebih dahulu."
+            return
+        }
+        val productsByCode = productDb.search("", 1000).associateBy { it.code }
+        val items = mutableListOf<Pair<Product, Int>>()
+        for ((code, rawQty) in selectedQuantities) {
+            val product = productsByCode[code] ?: continue
+            val quantity = rawQty.toIntOrNull()
+            if (quantity == null || quantity !in 1..500) {
+                status.text = "Jumlah label untuk ${product.name} harus 1 sampai 500."
+                return
+            }
+            items.add(product to quantity)
+        }
+        val total = items.sumOf { it.second }
+        if (items.isEmpty()) { status.text = "Produk terpilih tidak ditemukan."; return }
+        if (total > 2000) { status.text = "Total cetak maksimal 2.000 label per proses."; return }
+        val device = devices.getOrNull(printerSpinner.selectedItemPosition)
+        if (device == null) { status.text = "Pilih printer USB."; return }
+        if (!usbManager.hasPermission(device)) {
+            requestUsbPermission(device)
+            status.text = "Meminta izin USB. Tekan CETAK PRODUK TERPILIH lagi setelah izin diberikan."
+            return
+        }
+        if (device.vendorId != supportedVendorId || device.productId !in supportedProductIds) {
+            status.text = "Perangkat bukan Argox CP-2140 yang didukung."
+            return
+        }
+        try {
+            status.text = "Mengirim $total label dari ${items.size} produk..."
+            sendToPrinter(device, makePplbBatch(items))
+            status.text = "$total label dari ${items.size} produk berhasil dikirim. Periksa hasil cetak."
+        } catch (e: Exception) {
+            status.text = "GAGAL MENCETAK: ${e.message ?: "Kesalahan USB"}"
         }
     }
 
