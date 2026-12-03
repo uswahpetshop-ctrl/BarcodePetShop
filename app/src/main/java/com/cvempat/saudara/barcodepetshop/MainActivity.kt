@@ -152,7 +152,7 @@ class MainActivity : Activity() {
                 setBackgroundColor(0xFFFFFFFF.toInt())
             }
             val check = CheckBox(this).apply {
-                text = "\${product.name}\n\${product.code}"
+                text = "${product.name}\n${product.code}"
                 textSize = 13f
                 isChecked = selectedQuantities.containsKey(product.code)
             }
@@ -184,7 +184,7 @@ class MainActivity : Activity() {
             row.addView(qty, LinearLayout.LayoutParams(-2, -2))
             productRows.addView(row, lp())
         }
-        productCountView.text = "Produk tersimpan: \${productDb.countProducts()} • Hasil pencarian: \${matches.size}"
+        productCountView.text = "Produk tersimpan: ${productDb.countProducts()} • Hasil pencarian: ${matches.size}"
     }
 
     private fun makePplbBatch(items: List<Pair<Product, Int>>): ByteArray {
@@ -203,8 +203,8 @@ class MainActivity : Activity() {
                     .filter { it.code in 32..126 }
                     .take(24)
                 val safeCode = product.code.filter { it.isLetterOrDigit() || it in "-_./" }
-                commands.append("A\${x},8,0,2,1,1,N,\"\${safeName}\"\n")
-                commands.append("B\${x},35,0,1,3,7,55,B,\"\${safeCode}\"\n")
+                commands.append("A${x},8,0,2,1,1,N,\"${safeName}\"\n")
+                commands.append("B${x},35,0,1,3,7,55,B,\"${safeCode}\"\n")
             }
             commands.append("P1\n")
         }
@@ -282,10 +282,12 @@ class MainActivity : Activity() {
 
     private fun scanPrinters() {
         devices.clear()
-        devices.addAll(usbManager.deviceList.values)
+        devices.addAll(usbManager.deviceList.values.filter { device ->
+            device.vendorId == supportedVendorId && device.productId in supportedProductIds
+        })
 
         val names = if (devices.isEmpty()) {
-            listOf("Tidak ada perangkat USB terdeteksi")
+            listOf("Argox CP-2140 belum terdeteksi")
         } else {
             devices.map {
                 "${it.productName ?: "USB device"} " +
@@ -300,9 +302,9 @@ class MainActivity : Activity() {
         )
 
         status.text = if (devices.isEmpty()) {
-            "Printer USB belum terdeteksi. Periksa kabel dan daya."
+            "Argox CP-2140 belum terdeteksi. Periksa kabel OTG, kabel USB, dan daya printer."
         } else {
-            "${devices.size} perangkat USB terdeteksi."
+            "Argox terdeteksi. Pilih printer lalu berikan izin USB."
         }
 
         if (devices.isNotEmpty()) {
