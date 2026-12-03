@@ -55,7 +55,6 @@ object XlsxProductImporter {
             }
             workbookParser.next()
         }
-        workbookParser.close()
 
         if (!foundSheet || relationshipId == null) {
             return "xl/worksheets/sheet1.xml"
@@ -76,7 +75,6 @@ object XlsxProductImporter {
             }
             relParser.next()
         }
-        relParser.close()
 
         val resolved = target ?: return "xl/worksheets/sheet1.xml"
         return when {
@@ -106,7 +104,7 @@ object XlsxProductImporter {
             }
             p.next()
         }
-        p.close()
+
         return values
     }
 
@@ -154,7 +152,6 @@ object XlsxProductImporter {
             }
             p.next()
         }
-        p.close()
 
         if (rows.isEmpty()) return emptyList()
 
