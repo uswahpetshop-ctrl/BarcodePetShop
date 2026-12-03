@@ -72,6 +72,7 @@ class MainActivity : Activity() {
 
         buildUi()
         scanPrinters()
+        refreshProductRows()
     }
 
     private fun buildUi() {
@@ -215,7 +216,7 @@ class MainActivity : Activity() {
                 setBackgroundColor(0xFFFFFFFF.toInt())
             }
             val check = CheckBox(this).apply {
-                text = "${product.name}\\n${product.code}"
+                text = "\${product.name}\n\${product.code}"
                 textSize = 13f
                 isChecked = selectedQuantities.containsKey(product.code)
             }
@@ -247,7 +248,7 @@ class MainActivity : Activity() {
             row.addView(qty, LinearLayout.LayoutParams(-2, -2))
             productRows.addView(row, lp())
         }
-        productCountView.text = "Produk tersimpan: ${productDb.countProducts()} • Hasil pencarian: ${matches.size}"
+        productCountView.text = "Produk tersimpan: \${productDb.countProducts()} • Hasil pencarian: \${matches.size}"
     }
 
     private fun makePplbBatch(items: List<Pair<Product, Int>>): ByteArray {
@@ -255,21 +256,21 @@ class MainActivity : Activity() {
         val commands = StringBuilder()
         val labels = items.flatMap { (product, quantity) -> List(quantity) { product } }
         labels.chunked(3).forEach { row ->
-            commands.append("N\\n")
-            commands.append("q832\\n")
+            commands.append("N\n")
+            commands.append("q832\n")
             row.forEachIndexed { index, product ->
                 val x = columns[index] + 8
                 val safeName = product.name
-                    .replace("\\\"", "'")
-                    .replace("\\n", " ")
-                    .replace("\\r", " ")
+                    .replace("\"", "'")
+                    .replace("\n", " ")
+                    .replace("\r", " ")
                     .filter { it.code in 32..126 }
                     .take(24)
                 val safeCode = product.code.filter { it.isLetterOrDigit() || it in "-_./" }
-                commands.append("A$x,8,0,2,1,1,N,\\\"$safeName\\\"\\n")
-                commands.append("B$x,35,0,1,3,7,55,B,\\\"$safeCode\\\"\\n")
+                commands.append("A\${x},8,0,2,1,1,N,\"\${safeName}\"\n")
+                commands.append("B\${x},35,0,1,3,7,55,B,\"\${safeCode}\"\n")
             }
-            commands.append("P1\\n")
+            commands.append("P1\n")
         }
         return commands.toString().toByteArray(Charset.forName("US-ASCII"))
     }
