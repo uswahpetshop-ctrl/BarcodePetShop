@@ -2,6 +2,8 @@ package com.cvempat.saudara.barcodepetshop
 
 import android.app.Activity
 import android.app.PendingIntent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.content.*
 import android.hardware.usb.*
 import android.os.Bundle
@@ -18,6 +20,9 @@ class MainActivity : Activity() {
     private lateinit var codeInput: EditText
     private lateinit var nameInput: EditText
     private lateinit var qtyInput: EditText
+    private lateinit var productDb: ProductDatabase
+    private lateinit var productCountView: TextView
+    private val importRequestCode = 2401
 
     private val devices = mutableListOf<UsbDevice>()
 
@@ -53,6 +58,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
 
         usbManager = getSystemService(USB_SERVICE) as UsbManager
+        productDb = ProductDatabase(this)
 
         registerReceiver(
             permissionReceiver,
@@ -98,6 +104,20 @@ class MainActivity : Activity() {
 
         root.addView(status, lp())
 
+        val importButton = Button(this).apply {
+            text = "IMPOR DATA PRODUK EXCEL (.XLSX)"
+            setOnClickListener {
+                val picker = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                }
+                startActivityForResult(picker, importRequestCode)
+            }
+        }
+        root.addView(importButton, lp())
+        productCountView = label("Produk tersimpan: ${productDb.countProducts()}")
+        root.addView(productCountView, lp())
+
         root.addView(label("Nomor Barcode"), lp())
 
         codeInput = edit("Masukkan nomor barcode")
@@ -138,6 +158,25 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(root)
         setContentView(scroll)
+    }
+
+
+    @Deprecated("Deprecated in Android API")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == importRequestCode && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            try {
+                val input = contentResolver.openInputStream(uri)
+                    ?: throw Exception("File tidak dapat dibuka.")
+                val products = input.use { XlsxProductImporter.readProducts(it) }
+                val saved = productDb.upsertProducts(products)
+                productCountView.text = "Produk tersimpan: ${productDb.countProducts()}"
+                status.text = "Impor selesai. ${products.size} baris dibaca; ${saved} data diproses."
+            } catch (e: Exception) {
+                status.text = "Impor gagal: ${e.message ?: "Format Excel tidak sesuai"}"
+            }
+        }
     }
 
     private fun lp() =
