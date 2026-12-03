@@ -180,7 +180,11 @@ class MainActivity : Activity() {
             check.setOnCheckedChangeListener { _, checked ->
                 qty.isEnabled = checked
                 if (checked) {
-                    selectedQuantities[product.code] = qty.text.toString().ifBlank { "1" }
+                    // Hanya satu produk boleh dipilih dalam satu waktu.
+                    val quantity = qty.text.toString().ifBlank { "1" }
+                    selectedQuantities.clear()
+                    selectedQuantities[product.code] = quantity
+                    refreshProductRows()
                 } else {
                     selectedQuantities.remove(product.code)
                 }
